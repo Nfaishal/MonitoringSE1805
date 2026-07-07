@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SE2026 Monitor — Admin</title>
+<style>
+  :root {
+    --navy: #0a2540;
+    --navy-light: #16365c;
+    --gold: #c9a227;
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --text: #1a1f2b;
+    --sub: #6b7280;
+    --ok: #16a34a;
+    --err: #dc2626;
+    --warn: #ca8a04;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Plus Jakarta Sans", -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  header {
+    background: var(--navy);
+    color: #fff;
+    border-radius: 14px 14px 0 0;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header .title { font-weight: 700; font-size: 1.05rem; letter-spacing: 0.2px; }
+  header .badge {
+    font-size: 0.72rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+  }
+  main {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 14px 14px;
+    padding: 24px;
+  }
+  .status-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .label { font-size: 0.72rem; color: var(--sub); text-transform: uppercase; letter-spacing: 0.4px; }
+  .stat .value { font-size: 0.95rem; font-weight: 600; margin-top: 4px; }
+  .actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  button.action {
+    border: none;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  button.action:active { transform: scale(0.99); }
+  button.action:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--navy-light); }
+  .btn-secondary { background: #fff; color: var(--navy); border: 1.5px solid var(--navy); }
+  .btn-secondary:hover:not(:disabled) { background: #f0f3f7; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+  .pill-idle { background: #f1f2f4; color: var(--sub); }
+  .pill-running { background: #fff7e0; color: var(--warn); }
+  .pill-error { background: #fde8e8; color: var(--err); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .dot.spin { animation: pulse 1s infinite ease-in-out; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .log-box {
+    background: #0c1320;
+    color: #d7dee8;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    height: 260px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .log-line.ok { color: #4ade80; }
+  .log-line.err { color: #f87171; }
+  .log-line.warn { color: #fbbf24; }
+  .log-line.info { color: #93c5fd; }
+  .log-time { color: #5b6478; margin-right: 6px; }
+  footer { text-align: center; font-size: 0.72rem; color: var(--sub); margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">SE2026 Monitor — Admin</div>
+    <div class="badge">FASIH-SM Extractor</div>
+  </header>
+  <main>
+    <div class="status-row">
+      <div class="stat">
+        <div class="label">Update Assignment Terakhir</div>
+        <div class="value" id="lastAssignmentUpdate">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Update Petugas Terakhir</div>
+        <div class="value" id="lastPetugasUpdate">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Jumlah Assignment</div>
+        <div class="value" id="lastAssignmentCount">—</div>
+      </div>
+      <div class="stat">
+        <div class="label">Jumlah Petugas</div>
+        <div class="value" id="lastPetugasCount">—</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom: 16px;">
+      <span class="pill pill-idle" id="statusPill"><span class="dot"></span><span id="statusText">Idle</span></span>
+    </div>
+
+    <div class="actions">
+      <button class="action btn-primary" id="btnExtract">▶ Extract Data Assignment</button>
+      <button class="action btn-secondary" id="btnRefresh">↻ Refresh Daftar Petugas</button>
+    </div>
+
+    <div class="log-box" id="logBox">Menunggu aktivitas...</div>
+  </main>
+  <footer>Pastikan VPN ForticClient aktif sebelum menjalankan extract. © M Naufal Faishal</footer>
+</div>
+
+<script>
+const btnExtract = document.getElementById('btnExtract');
+const btnRefresh = document.getElementById('btnRefresh');
+const logBox = document.getElementById('logBox');
+const statusPill = document.getElementById('statusPill');
+const statusText = document.getElementById('statusText');
+
+let lastLogCount = 0;
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function renderLogs(logs) {
+  if (logs.length === lastLogCount) return;
+  lastLogCount = logs.length;
+  logBox.innerHTML = logs.map(l =>
+    `<div class="log-line ${l.level}"><span class="log-time">${l.time}</span>${escapeHtml(l.message)}</div>`
+  ).join('');
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function setButtonsDisabled(disabled) {
+  btnExtract.disabled = disabled;
+  btnRefresh.disabled = disabled;
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/api/status');
+    const s = await res.json();
+
+    document.getElementById('lastAssignmentUpdate').textContent = fmtTime(s.last_assignment_update);
+    document.getElementById('lastPetugasUpdate').textContent = fmtTime(s.last_petugas_update);
+    document.getElementById('lastAssignmentCount').textContent = s.last_assignment_count || '—';
+    document.getElementById('lastPetugasCount').textContent = s.last_petugas_count || '—';
+
+    if (s.running) {
+      statusPill.className = 'pill pill-running';
+      statusText.textContent = s.current_task === 'extract_assignments'
+        ? 'Mengekstrak assignment...'
+        : s.current_task === 'refresh_petugas'
+          ? 'Memperbarui daftar petugas...'
+          : 'Berjalan...';
+      statusPill.querySelector('.dot').classList.add('spin');
+      setButtonsDisabled(true);
+    } else if (s.last_error) {
+      statusPill.className = 'pill pill-error';
+      statusText.textContent = 'Terakhir gagal';
+      statusPill.querySelector('.dot').classList.remove('spin');
+      setButtonsDisabled(false);
+    } else {
+      statusPill.className = 'pill pill-idle';
+      statusText.textContent = 'Idle';
+      statusPill.querySelector('.dot').classList.remove('spin');
+      setButtonsDisabled(false);
+    }
+
+    renderLogs(s.logs || []);
+  } catch (e) {
+    statusText.textContent = 'Tidak terhubung ke backend';
+  }
+}
+
+btnExtract.addEventListener('click', async () => {
+  setButtonsDisabled(true);
+  lastLogCount = 0;
+  await fetch('/api/extract-assignments', { method: 'POST' });
+});
+
+btnRefresh.addEventListener('click', async () => {
+  setButtonsDisabled(true);
+  lastLogCount = 0;
+  await fetch('/api/refresh-petugas', { method: 'POST' });
+});
+
+setInterval(poll, 1500);
+poll();
+</script>
+</body>
+</html>

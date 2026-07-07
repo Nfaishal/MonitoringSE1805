@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Detail Assignment - SE2026 Monitor</title>
+<style>
+  body {
+    font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    max-width: 860px;
+    margin: 32px auto;
+    padding: 0 16px;
+    color: #1f2937;
+    background: #f9fafb;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .subtitle { color: #6b7280; margin-bottom: 24px; font-size: 14px; }
+  a.back-link { color: #2563eb; text-decoration: none; font-size: 14px; }
+  .card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 16px; margin-top: 0; }
+  input[type="file"] { margin: 10px 0; }
+  button {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button:disabled { background: #9ca3af; cursor: not-allowed; }
+  .hint { font-size: 13px; color: #6b7280; margin-top: 6px; }
+  .status-row { display: flex; gap: 24px; flex-wrap: wrap; font-size: 14px; margin-top: 8px; }
+  .status-row div { background: #f3f4f6; padding: 8px 12px; border-radius: 6px; }
+  #message { margin-top: 10px; font-size: 14px; }
+  #message.error { color: #b91c1c; }
+  #message.success { color: #047857; }
+  #log {
+    background: #111827;
+    color: #d1d5db;
+    border-radius: 8px;
+    padding: 14px;
+    height: 320px;
+    overflow-y: auto;
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .log-ok { color: #34d399; }
+  .log-warn { color: #fbbf24; }
+  .log-err { color: #f87171; }
+  .log-info { color: #93c5fd; }
+</style>
+</head>
+<body>
+
+  <a class="back-link" href="/">&larr; Kembali ke halaman utama</a>
+  <h1>Detail Assignment</h1>
+  <p class="subtitle">
+    Upload file Excel berisi daftar <code>assignmentId</code> (1 kolom) untuk menarik
+    detail tiap assignment dari FASIH-SM (nama keluarga/bangunan/usaha, status terakhir,
+    wilayah s.d. SLS/SubSLS, serta nama Pencacah &amp; Pengawas hasil match ke sheet
+    Assignments) lalu menyimpannya ke sheet <strong>Detail_Assignment</strong>.
+  </p>
+
+  <div class="card">
+    <h2>Upload Daftar Assignment ID</h2>
+    <form id="uploadForm">
+      <input type="file" id="fileInput" name="file" accept=".xlsx" required>
+      <div class="hint">
+        Format: file .xlsx dengan 1 kolom berisi assignmentId (header kolom boleh
+        "assignmentId", "Assignment ID", dsb -- atau kalau cuma ada 1 kolom di file,
+        otomatis dipakai).
+      </div>
+      <br>
+      <button type="submit" id="submitBtn">Mulai Extract Detail Assignment</button>
+    </form>
+    <div id="message"></div>
+  </div>
+
+  <div class="card">
+    <h2>Status Proses</h2>
+    <div class="status-row">
+      <div>Sedang berjalan: <strong id="stRunning">-</strong></div>
+      <div>Update terakhir: <strong id="stLastUpdate">-</strong></div>
+      <div>Jumlah baris: <strong id="stCount">-</strong></div>
+      <div>Gagal: <strong id="stErrors">-</strong></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+
+<script>
+const form = document.getElementById('uploadForm');
+const submitBtn = document.getElementById('submitBtn');
+const messageEl = document.getElementById('message');
+const logEl = document.getElementById('log');
+
+function levelClass(level) {
+  if (level === 'ok') return 'log-ok';
+  if (level === 'warn') return 'log-warn';
+  if (level === 'err') return 'log-err';
+  return 'log-info';
+}
+
+async function refreshStatus() {
+  try {
+    const res = await fetch('/api/status');
+    const st = await res.json();
+
+    document.getElementById('stRunning').textContent = st.running ? `Ya (${st.current_task || '-'})` : 'Tidak';
+    document.getElementById('stLastUpdate').textContent = st.last_detail_update || '-';
+    document.getElementById('stCount').textContent = st.last_detail_count ?? '-';
+    document.getElementById('stErrors').textContent = st.last_detail_errors ?? '-';
+
+    logEl.innerHTML = (st.logs || [])
+      .map(l => `<div class="${levelClass(l.level)}">[${l.time}] ${l.message}</div>`)
+      .join('');
+    logEl.scrollTop = logEl.scrollHeight;
+
+    submitBtn.disabled = !!st.running;
+  } catch (e) {
+    // diam saja, polling akan dicoba lagi
+  }
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fileInput = document.getElementById('fileInput');
+  if (!fileInput.files.length) return;
+
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+
+  messageEl.className = '';
+  messageEl.textContent = 'Mengirim file...';
+  submitBtn.disabled = true;
+
+  try {
+    const res = await fetch('/api/extract-assignment-detail', { method: 'POST', body: formData });
+    const data = await res.json();
+    messageEl.className = data.success ? 'success' : 'error';
+    messageEl.textContent = data.message;
+  } catch (err) {
+    messageEl.className = 'error';
+    messageEl.textContent = 'Gagal mengirim request: ' + err;
+  }
+  refreshStatus();
+});
+
+refreshStatus();
+setInterval(refreshStatus, 1500);
+</script>
+
+</body>
+</html>
